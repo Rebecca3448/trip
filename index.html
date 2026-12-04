@@ -6,6 +6,9 @@
 <link rel="icon" type="image/png" href="./icon.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore-compat.js"></script>
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -158,7 +161,20 @@ found=tools.get();c.est=!!(found&&found.est&&found.lat===c.lat&&found.lng===c.ln
 const order=p&&p.day===day?p.order:Math.max(0,...dayList(day).map(x=>x.order))+1;S.day=day;return save('places',{id:p&&p.id,kind:Object.keys(KINDS).find(k=>v.kind===kind({kind:k}))||'',name:v.name,time:v.th?`${v.th}:${v.tm||'00'}`:'',memo:v.memo,day,order,...(c||{})})},
 p?close=>danger('삭제',()=>{remove('places',p.id);close()}):null)}
 async function reorder(list){for(let i=0;i<list.length;i++)if(list[i].order!==i+1)await save('places',{...list[i],order:i+1})}
-function addBase(m){return L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,referrerPolicy:'strict-origin-when-cross-origin',attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'}).addTo(m)}
+function addBase(m){
+ const fallback=()=>L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(m);
+ if(!window.maplibregl||!L.maplibreGL)return fallback();
+ let base, timer, failed=false;
+ const fail=()=>{if(failed)return;failed=true;clearTimeout(timer);if(base)m.removeLayer(base);fallback()};
+ try{
+ base=L.maplibreGL({style:'https://tiles.openfreemap.org/styles/liberty',attribution:'&copy; OpenFreeMap &copy; OpenMapTiles &copy; OpenStreetMap contributors'}).addTo(m);
+ const gl=base.getMaplibreMap();
+ const localize=()=>{const style=gl.getStyle();if(!style)return;for(const l of style.layers||[]){if(l.type!=='symbol'||!l.layout||!l.layout['text-field'])continue;const original=l.layout['text-field'];if(!JSON.stringify(original).includes('name'))continue;try{gl.setLayoutProperty(l.id,'text-field',['coalesce',['get','name:ko'],['get','name_ko'],['get','name:en'],['get','name_en'],['get','name:latin'],['get','name'], '']);}catch(e){}}};
+ gl.once('style.load',localize);gl.once('load',()=>{clearTimeout(timer);localize()});
+ timer=setTimeout(()=>{if(!gl.isStyleLoaded())fail()},15000);
+ return base;
+ }catch(e){return fail()}
+}
 let map,layer,mapEl,mapKey='';
 function mapView(list){const pts=list.map((p,i)=>({...p,n:i+1})).filter(has);
 if(!window.L)return h('div',{class:'card mute'},'지도를 불러오지 못했어요. 인터넷 연결을 확인하고 다시 열어 주세요.');
