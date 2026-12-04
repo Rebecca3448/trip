@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="여행 수첩">
-<title>여행 수첩</title>
+<title>여행 수첩 V7</title>
 <link rel="apple-touch-icon" sizes="180x180" href="./icon.png">
 <link rel="icon" type="image/png" href="./icon.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -123,7 +123,7 @@ let searchLast=0,searchQueue=Promise.resolve();const searchCache=new Map();
 function geoSearch(q){if(searchCache.has(q))return Promise.resolve(searchCache.get(q));const run=searchQueue.catch(()=>{}).then(async()=>{await new Promise(r=>setTimeout(r,Math.max(0,1150-(Date.now()-searchLast))));searchLast=Date.now();const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&accept-language=ko,en,ja&q='+enc(q));if(!r.ok)throw Error('search');const data=await r.json();searchCache.set(q,data);return data});searchQueue=run;return run}
 function locationTools(t,coord,status,initial){const input=coord.querySelector('input'),hits=h('div',{style:'display:grid;gap:6px'}),query=h('input',{placeholder:'다른 검색어 (영어·일본어도 가능)',style:'width:100%;padding:8px;border:1px solid var(--line);border-radius:8px;font-size:16px'});let picked=initial,mini=null,marker=null;const panel=h('div',{hidden:true,style:'height:260px;border-radius:12px;z-index:0'});const set=(c,msg)=>{picked=c;input.value=`${c.lat}, ${c.lng}`;status.textContent=msg||'위치를 선택했어요. 저장을 눌러 주세요.';if(mini){if(marker)marker.setLatLng([c.lat,c.lng]);else marker=L.marker([c.lat,c.lng]).addTo(mini);mini.setView([c.lat,c.lng],Math.max(mini.getZoom(),15))}};
 const search=h('button',{type:'button',onclick:async()=>{const name=query.value.trim()||$('f-name').value.trim();if(!name){status.textContent='장소 이름을 먼저 입력해 주세요.';return}search.disabled=true;hits.replaceChildren();status.textContent='검색 중…';try{const city=(t.city||'').trim();let res=await geoSearch(city&&!name.toLowerCase().includes(city.toLowerCase())?name+' '+city:name);if(!res.length&&city)res=await geoSearch(name);status.textContent=res.length?'주소를 확인하고 맞는 장소를 선택하세요.':'검색 결과가 없어요. 구글맵에서 영어나 일본어 상호를 복사하거나 지도에서 직접 선택해 보세요.';hits.replaceChildren(...res.map(x=>h('button',{type:'button',class:'hit',onclick:()=>{set({lat:+x.lat,lng:+x.lon});hits.replaceChildren()}},x.display_name)))}catch(e){status.textContent='검색 서비스에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.'}finally{search.disabled=false}}},'🔎 장소 검색');
-const pick=h('button',{type:'button',onclick:async()=>{if(!window.L){status.textContent='지도를 불러오지 못했어요.';return}panel.hidden=!panel.hidden;if(panel.hidden)return;if(!mini){mini=L.map(panel);addBase(mini);const c=parseCoord(input.value)||picked||S.places.find(has);mini.setView(c?[c.lat,c.lng]:[20,0],c?14:2);if(c)marker=L.marker([c.lat,c.lng]).addTo(mini);mini.on('click',e=>set({lat:+e.latlng.lat.toFixed(6),lng:+e.latlng.lng.toFixed(6)}));if(!c&&t.city){try{const r=await geoSearch(t.city);if(r.length&&!picked)mini.setView([+r[0].lat,+r[0].lon],12)}catch(e){}}}setTimeout(()=>mini.invalidateSize(),0)}},'📍 지도에서 직접 위치 선택');
+const pick=h('button',{type:'button',onclick:async()=>{if(!window.L){status.textContent='지도를 불러오지 못했어요.';return}panel.hidden=!panel.hidden;if(panel.hidden)return;if(!mini){mini=L.map(panel);const c=parseCoord(input.value)||picked||S.places.find(has);mini.setView(c?[c.lat,c.lng]:[20,0],c?14:2);addBase(mini);if(c)marker=L.marker([c.lat,c.lng]).addTo(mini);mini.on('click',e=>set({lat:+e.latlng.lat.toFixed(6),lng:+e.latlng.lng.toFixed(6)}));if(!c&&t.city){try{const r=await geoSearch(t.city);if(r.length&&!picked)mini.setView([+r[0].lat,+r[0].lon],12)}catch(e){}}}setTimeout(()=>mini.invalidateSize(),0)}},'📍 지도에서 직접 위치 선택');
 const parse=h('button',{type:'button',onclick:()=>{const c=parseCoord(input.value);if(c){set(c,'좌표를 읽었어요. 지도에서 위치를 확인해 주세요.');return}status.textContent='좌표가 없는 링크예요. 단축 링크는 구글맵에서 열고 브라우저의 긴 주소 또는 좌표를 복사해 주세요.'}},'링크·좌표 확인');return {el:h('div',{style:'display:grid;gap:8px'},query,search,hits,coord,h('div',{class:'row'},parse,pick),panel,status),get:()=>picked}}
 
 function danger(text,fn){let armed=false;const b=h('button',{type:'button',class:'small del',onclick:()=>{if(!armed){armed=true;b.textContent='한 번 더 누르면 삭제';setTimeout(()=>{armed=false;b.textContent=text},3000)}else fn()}},text);return b}
@@ -162,24 +162,23 @@ const order=p&&p.day===day?p.order:Math.max(0,...dayList(day).map(x=>x.order))+1
 p?close=>danger('삭제',()=>{remove('places',p.id);close()}):null)}
 async function reorder(list){for(let i=0;i<list.length;i++)if(list[i].order!==i+1)await save('places',{...list[i],order:i+1})}
 function addBase(m){
- const fallback=()=>L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(m);
- if(!window.maplibregl||!L.maplibreGL)return fallback();
- let base, timer, failed=false;
- const fail=()=>{if(failed)return;failed=true;clearTimeout(timer);if(base)m.removeLayer(base);fallback()};
- try{
- base=L.maplibreGL({style:'https://tiles.openfreemap.org/styles/liberty',attribution:'&copy; OpenFreeMap &copy; OpenMapTiles &copy; OpenStreetMap contributors'}).addTo(m);
- const gl=base.getMaplibreMap();
- const localize=()=>{const style=gl.getStyle();if(!style)return;for(const l of style.layers||[]){if(l.type!=='symbol'||!l.layout||!l.layout['text-field'])continue;const original=l.layout['text-field'];if(!JSON.stringify(original).includes('name'))continue;try{gl.setLayoutProperty(l.id,'text-field',['coalesce',['get','name:ko'],['get','name_ko'],['get','name:en'],['get','name_en'],['get','name:latin'],['get','name'], '']);}catch(e){}}};
- gl.once('style.load',localize);gl.once('load',()=>{clearTimeout(timer);localize()});
- timer=setTimeout(()=>{if(!gl.isStyleLoaded())fail()},15000);
- return base;
- }catch(e){return fail()}
+ let base,gl,timer,token=0;let mode='ko';
+ const status=h('div',{style:'font-size:11px;max-width:220px;white-space:normal'},'V7 · 지도 준비 중');
+ const select=h('select',{'aria-label':'지도 언어',style:'font-size:12px;padding:3px'},...['한국어','영어','현지어','기존 지도'].map((x,i)=>h('option',{value:['ko','en','ja','osm'][i]},x)));
+ const ctl=L.control({position:'topright'});ctl.onAdd=()=>{const el=h('div',{style:'background:white;color:#4a2a38;padding:5px;border-radius:6px;box-shadow:0 1px 5px #999'},select,status);L.DomEvent.disableClickPropagation(el);L.DomEvent.disableScrollPropagation(el);return el};ctl.addTo(m);
+ function localize(){if(!gl)return;const style=gl.getStyle();if(!style)return;const keys=mode==='ko'?['name:ko','name_ko','name:en','name_en','name:latin','name']:mode==='en'?['name:en','name_en','name:latin','name']:['name'];for(const l of style.layers||[]){if(l.type!=='symbol'||!l.layout||!JSON.stringify(l.layout['text-field']||'').includes('name'))continue;try{gl.setLayoutProperty(l.id,'text-field',['coalesce',...keys.map(k=>['get',k]),''])}catch(e){}}}
+ function start(){const id=++token;clearTimeout(timer);if(base){try{m.removeLayer(base)}catch(e){}base=null}gl=null;
+ const fallback=(reason)=>{if(id!==token)return;clearTimeout(timer);if(base){try{m.removeLayer(base)}catch(e){}}gl=null;base=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(m);status.textContent='V7 · '+reason;};
+ if(mode==='osm')return fallback('기존 지도 (현지어)');
+ if(!window.maplibregl)return fallback('MapLibre 스크립트 로딩 실패');if(!L.maplibreGL)return fallback('Leaflet 연결 모듈 로딩 실패');
+ status.textContent='V7 · 벡터 지도 로딩 중';try{base=L.maplibreGL({style:'https://tiles.openfreemap.org/styles/liberty',attribution:'&copy; OpenFreeMap &copy; OpenMapTiles &copy; OpenStreetMap contributors'});base.addTo(m);gl=base.getMaplibreMap();let lastError='';gl.on('error',e=>{lastError=String(e.error?.message||'지도 리소스 오류').slice(0,110);if(id===token)status.textContent='V7 · '+lastError});gl.once('style.load',()=>{if(id===token)localize()});gl.once('load',()=>{if(id!==token)return;clearTimeout(timer);localize();status.textContent='V7 · 벡터 지도 '+select.options[select.selectedIndex].text});timer=setTimeout(()=>fallback(lastError||'벡터 지도 시간 초과'),25000)}catch(e){fallback(String(e.message||e).slice(0,110))}}
+ select.onchange=()=>{mode=select.value;start()};start();
 }
 let map,layer,mapEl,mapKey='';
 function mapView(list){const pts=list.map((p,i)=>({...p,n:i+1})).filter(has);
 if(!window.L)return h('div',{class:'card mute'},'지도를 불러오지 못했어요. 인터넷 연결을 확인하고 다시 열어 주세요.');
 if(!pts.length)return h('div',{class:'card mute'},'장소를 검색해 위치를 넣으면 지도에 핀과 동선이 표시돼요.');
-if(!map){mapEl=h('div',{id:'map'});map=L.map(mapEl);addBase(map);map.setView([pts[0].lat,pts[0].lng],13);layer=L.layerGroup().addTo(map)}
+if(!map){mapEl=h('div',{id:'map'});map=L.map(mapEl);map.setView([pts[0].lat,pts[0].lng],13);addBase(map);layer=L.layerGroup().addTo(map)}
 layer.clearLayers();const ll=pts.map(p=>[p.lat,p.lng]);L.polyline(ll,{color:'#b0336a',weight:4,dashArray:'8 8'}).addTo(layer);
 pts.forEach(p=>L.marker([p.lat,p.lng],{icon:L.divIcon({className:'pin',html:String(p.n),iconSize:[30,30]}),title:p.name}).on('click',()=>placeSheet(S.places.find(x=>x.id===p.id))).addTo(layer));
 const key=S.tid+S.day+JSON.stringify(ll);setTimeout(()=>{map.invalidateSize();if(key!==mapKey){mapKey=key;map.fitBounds(ll,{padding:[36,36],maxZoom:16,animate:false})}},0);return mapEl}
