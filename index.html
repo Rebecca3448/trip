@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="여행 수첩">
-<title>여행 수첩 V7</title>
+<title>여행 수첩 V8</title>
 <link rel="apple-touch-icon" sizes="180x180" href="./icon.png">
 <link rel="icon" type="image/png" href="./icon.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -9,8 +9,9 @@
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js"></script>
-<script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/12.0.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/12.0.0/firebase-auth-compat.js"></script>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
 <style>
@@ -134,7 +135,7 @@ function sheet(title,body,onSave,extra){const close=()=>{$('sheet').hidden=true;
 const form=h('form',{onsubmit:async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(form));if(await onSave(v,form)!==false)close()}},
 h('h2',{},title),body,h('div',{class:'row between'},h('div',{},extra?extra(close):null),h('div',{class:'row'},h('button',{type:'button',onclick:close},'닫기'),h('button',{class:'pri'},'저장'))));
 $('sheet').replaceChildren(form);$('sheet').hidden=false}
-async function deleteTrip(id){try{for(const k of['places','expenses','packing','maps','receipts']){const c=`trips/${id}/${k}`;const ids=db?(await db.collection(c).get()).docs.map(d=>d.id):Object.keys(local[c]||{});for(const x of ids)if(!await write(c,x,null))return false}
+async function deleteTrip(id){if(user&&S.trips.find(t=>t.id===id)?.owner!==user.uid){alert('여행 소유자만 삭제할 수 있어요.');return false}try{for(const k of['places','expenses','packing','maps','receipts']){const c=`trips/${id}/${k}`;const ids=db?(await db.collection(c).get()).docs.map(d=>d.id):Object.keys(local[c]||{});for(const x of ids)if(!await write(c,x,null))return false}
 return await write('trips',id,null)}catch(e){note('삭제하지 못했어요. 잠시 후 다시 시도해 주세요.');return false}}
 function tripSheet(t){const today=new Date().toLocaleDateString('sv');const o=t||{name:'',city:'',start:today,end:today,cur:'JPY',rate:'',members:'나'};
 sheet(t?'여행 정보 수정':'새 여행 만들기',[field('여행 이름','name',o.name,{required:'',placeholder:'오사카 3박 4일'}),field('도시 (지도 검색에 함께 쓰여요)','city',o.city,{placeholder:'Osaka'}),
@@ -163,15 +164,15 @@ p?close=>danger('삭제',()=>{remove('places',p.id);close()}):null)}
 async function reorder(list){for(let i=0;i<list.length;i++)if(list[i].order!==i+1)await save('places',{...list[i],order:i+1})}
 function addBase(m){
  let base,gl,timer,token=0;let mode='ko';
- const status=h('div',{style:'font-size:11px;max-width:220px;white-space:normal'},'V7 · 지도 준비 중');
+ const status=h('div',{style:'font-size:11px;max-width:220px;white-space:normal'},'V8 · 지도 준비 중');
  const select=h('select',{'aria-label':'지도 언어',style:'font-size:12px;padding:3px'},...['한국어','영어','현지어','기존 지도'].map((x,i)=>h('option',{value:['ko','en','ja','osm'][i]},x)));
  const ctl=L.control({position:'topright'});ctl.onAdd=()=>{const el=h('div',{style:'background:white;color:#4a2a38;padding:5px;border-radius:6px;box-shadow:0 1px 5px #999'},select,status);L.DomEvent.disableClickPropagation(el);L.DomEvent.disableScrollPropagation(el);return el};ctl.addTo(m);
  function localize(){if(!gl)return;const style=gl.getStyle();if(!style)return;const keys=mode==='ko'?['name:ko','name_ko','name:en','name_en','name:latin','name']:mode==='en'?['name:en','name_en','name:latin','name']:['name'];for(const l of style.layers||[]){if(l.type!=='symbol'||!l.layout||!JSON.stringify(l.layout['text-field']||'').includes('name'))continue;try{gl.setLayoutProperty(l.id,'text-field',['coalesce',...keys.map(k=>['get',k]),''])}catch(e){}}}
  function start(){const id=++token;clearTimeout(timer);if(base){try{m.removeLayer(base)}catch(e){}base=null}gl=null;
- const fallback=(reason)=>{if(id!==token)return;clearTimeout(timer);if(base){try{m.removeLayer(base)}catch(e){}}gl=null;base=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(m);status.textContent='V7 · '+reason;};
+ const fallback=(reason)=>{if(id!==token)return;clearTimeout(timer);if(base){try{m.removeLayer(base)}catch(e){}}gl=null;base=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(m);status.textContent='V8 · '+reason;};
  if(mode==='osm')return fallback('기존 지도 (현지어)');
  if(!window.maplibregl)return fallback('MapLibre 스크립트 로딩 실패');if(!L.maplibreGL)return fallback('Leaflet 연결 모듈 로딩 실패');
- status.textContent='V7 · 벡터 지도 로딩 중';try{base=L.maplibreGL({style:'https://tiles.openfreemap.org/styles/liberty',attribution:'&copy; OpenFreeMap &copy; OpenMapTiles &copy; OpenStreetMap contributors'});base.addTo(m);gl=base.getMaplibreMap();let lastError='';gl.on('error',e=>{lastError=String(e.error?.message||'지도 리소스 오류').slice(0,110);if(id===token)status.textContent='V7 · '+lastError});gl.once('style.load',()=>{if(id===token)localize()});gl.once('load',()=>{if(id!==token)return;clearTimeout(timer);localize();status.textContent='V7 · 벡터 지도 '+select.options[select.selectedIndex].text});timer=setTimeout(()=>fallback(lastError||'벡터 지도 시간 초과'),25000)}catch(e){fallback(String(e.message||e).slice(0,110))}}
+ status.textContent='V8 · 벡터 지도 로딩 중';try{base=L.maplibreGL({style:'https://tiles.openfreemap.org/styles/liberty',attribution:'&copy; OpenFreeMap &copy; OpenMapTiles &copy; OpenStreetMap contributors'});base.addTo(m);gl=base.getMaplibreMap();let lastError='';gl.on('error',e=>{lastError=String(e.error?.message||'지도 리소스 오류').slice(0,110);if(id===token)status.textContent='V8 · '+lastError});gl.once('style.load',()=>{if(id===token)localize()});gl.once('load',()=>{if(id!==token)return;clearTimeout(timer);localize();status.textContent='V8 · 벡터 지도 '+select.options[select.selectedIndex].text});timer=setTimeout(()=>fallback(lastError||'벡터 지도 시간 초과'),25000)}catch(e){fallback(String(e.message||e).slice(0,110))}}
  select.onchange=()=>{mode=select.value;start()};start();
 }
 let map,layer,mapEl,mapKey='';
@@ -277,12 +278,12 @@ if(t&&S.tab==='pack'&&pk&&pk.tid===S.tid&&m.contains(pk.root)){pk.update();pk.me
 const a=document.activeElement;if(t&&a&&a.classList.contains('pmemo')&&m.contains(a)){pending=true;return}pending=false;m.style.cssText='display:flex;flex-direction:column;gap:12px';
 if(!t){$('nav').hidden=true;m.replaceChildren(h('h1',{},'여행 수첩'),h('p',{class:'mute'},'일정과 동선, 가계부, 준비물을 여행별로 모아요.'),
 ...S.trips.slice().sort((a,b)=>b.start.localeCompare(a.start)).map(x=>h('div',{class:'card pass'},h('button',{style:'flex-direction:column;align-items:flex-start;width:100%;border:0;padding:0;text-align:left',onclick:()=>openTrip(x.id)},h('h2',{},x.name),h('span',{class:'mute'},`${md(x.start)} – ${md(x.end)} · ${x.members}`)),h('div',{style:'display:flex;justify-content:flex-end;margin-top:6px'},danger('여행 삭제',()=>deleteTrip(x.id))))),
-h('button',{class:'pri',onclick:()=>tripSheet()},'+ 새 여행 만들기'),S.trips.length?'':h('button',{onclick:example},'예시 여행으로 둘러보기'),h('button',{onclick:shareSheet},cfg?'동행 초대·공유 설정':'동행과 공유 설정'),h('button',{onclick:backupSheet},'데이터 백업 · 복원'));return}
-m.replaceChildren(h('div',{class:'row between'},h('button',{class:'small',onclick:()=>openTrip(null)},'← 여행 목록'),h('button',{class:'small',onclick:()=>tripSheet(t)},'여행 정보')),
+h('button',{class:'pri',onclick:()=>tripSheet()},'+ 새 여행 만들기'),S.trips.length?'':h('button',{onclick:example},'예시 여행으로 둘러보기'),h('button',{onclick:shareSheet},user?'계정 · 동기화':'구글 로그인 · 동기화'),h('button',{onclick:backupSheet},'데이터 백업 · 복원'));return}
+m.replaceChildren(h('div',{class:'row between'},h('button',{class:'small',onclick:()=>openTrip(null)},'← 여행 목록'),h('div',{class:'row'},h('button',{class:'small',onclick:()=>inviteTrip(t)},'동행 초대'),h('button',{class:'small',onclick:()=>tripSheet(t)},'여행 정보'))),
 h('div',{},h('h1',{},t.name),h('div',{class:'mute'},`${md(t.start)} – ${md(t.end)} · ${t.members}`)),...({plan:planView,money:moneyView,pack:packView})[S.tab](t));
 $('nav').hidden=false;$('nav').replaceChildren(...[['plan','일정·지도'],['money','가계부'],['pack','준비물']].map(([k,l])=>h('button',{class:S.tab===k?'on':'',onclick:()=>{S.tab=k;render();scrollTo(0,0)}},l)))}
 let first=true;
-function start(){S.ready=true;render();watch('trips',r=>{S.trips=r;if(first&&r.length){first=false;let l=null;try{l=localStorage.getItem('tripLast')}catch(e){}if(r.some(x=>x.id===l))return openTrip(l)}if(S.tid&&!r.some(x=>x.id===S.tid)&&!queue['trips/'+S.tid])S.tid=null;render()})}
+let rootUnsub;function start(){if(rootUnsub)rootUnsub();subs.forEach(f=>f());subs=[];S.tid=null;S.trips=[];first=true;S.ready=true;render();rootUnsub=watch('trips',r=>{S.trips=r;if(first&&r.length){first=false;let l=null;try{l=localStorage.getItem('tripLast')}catch(e){}if(r.some(x=>x.id===l))return openTrip(l)}if(S.tid&&!r.some(x=>x.id===S.tid)&&!queue['trips/'+S.tid])S.tid=null;render()})}
 
 const backupKinds=['places','expenses','packing','maps','receipts'];
 async function snapshotAll(){if(!db)return JSON.parse(JSON.stringify(local));const result={};async function read(c){const snap=await db.collection(c).get();result[c]=Object.fromEntries(snap.docs.map(d=>[d.id,d.data()]));}await read('trips');for(const id of Object.keys(result.trips))for(const k of backupKinds)await read(`trips/${id}/${k}`);return result}
@@ -291,29 +292,11 @@ function backupSheet(){const msg=h('p',{class:'mute'},'백업에는 영수증과
 function wishlist(){const list=h('div',{},...S.maps.map(p=>h('div',{class:'card row'},h('span',{class:'grow'},p.name||'장소'),h('button',{type:'button',onclick:async()=>{const day=S.day;await save('places',{name:p.name,memo:p.memo||'',kind:p.kind||'',time:'',day,order:Math.max(0,...dayList(day).map(x=>x.order))+1,...(has(p)?{lat:p.lat,lng:p.lng}:{})});$('sheet').hidden=true}},'오늘 일정에 추가'),danger('삭제',async()=>{await remove('maps',p.id);wishlist()}))));const coord=field('좌표 또는 구글맵 주소','coord',''),status=h('div',{class:'mute'}),tools=locationTools(trip(),coord,status,null);sheet('장소 보관함',[list,field('장소 이름','name','',{required:''}),field('메모','memo','',{rows:2}),tools.el],async v=>{const c=v.coord.trim()?parseCoord(v.coord):null;if(v.coord.trim()&&!c){alert('좌표 형식을 확인하세요.');return false}return save('maps',{name:v.name,memo:v.memo,...(c||{})})})}
 async function routeInfo(list){const pts=list.filter(has);if(pts.length<2){alert('좌표가 있는 장소가 두 곳 이상 필요해요.');return}const msg=h('div',{},'조회 중…');sheet('자동차 이동 예상',[h('p',{class:'mute'},'공개 OSRM 서버에 좌표를 전송합니다. 교통 상황, 도보 및 대중교통은 반영하지 않습니다.'),msg],()=>true);try{const r=await fetch('https://router.project-osrm.org/route/v1/driving/'+pts.map(p=>p.lng+','+p.lat).join(';')+'?overview=false');if(!r.ok)throw 0;const j=await r.json(),a=j.routes?.[0];if(!a)throw 0;msg.replaceChildren(h('b',{},dist(a.distance/1000)+' · 약 '+Math.round(a.duration/60)+'분'),...a.legs.map((l,i)=>h('p',{},pts[i].name+' → '+pts[i+1].name+' : '+dist(l.distance/1000)+' / '+Math.round(l.duration/60)+'분')))}catch(e){msg.textContent='경로를 조회하지 못했어요. 잠시 후 다시 시도하세요.'}}
 
-let cfg=null;
-function parseConfig(text){const o={};for(const m of text.matchAll(/["']?(\w+)["']?\s*:\s*["']([^"']+)["']/g))o[m[1]]=m[2];return o.apiKey&&o.projectId&&o.appId?o:null}
-function parseInvite(text){try{const m=text.match(/#join=([A-Za-z0-9+/=_-]+)/),o=JSON.parse(atob(m[1]));return o.c&&o.c.apiKey&&o.c.projectId&&/^[a-z0-9]{24,}$/.test(o.s)?{c:o.c,s:o.s}:null}catch(e){return null}}
-function connect(v){firebase.initializeApp(v.c);const f=firebase.firestore(),root='spaces/'+v.s+'/';
-const fail=()=>note('저장하지 못했어요. Firebase의 규칙 설정을 확인해 주세요.');
-return{collection:c=>({get:()=>f.collection(root+c).get(),onSnapshot:(next,err)=>f.collection(root+c).onSnapshot({includeMetadataChanges:true},next,err)}),
-doc:p=>({set:d=>f.doc(root+p).set(d),delete:()=>f.doc(root+p).delete()}),
-async upload(data){for(const[c,docs]of Object.entries(data))for(const[id,d]of Object.entries(docs))await f.doc(root+c+'/'+id).set(d)}}}
-function use(v){try{localStorage.setItem('tripShare',JSON.stringify(v));localStorage.removeItem('tripLast')}catch(e){note('이 브라우저에는 설정을 저장할 수 없어요.');return}history.replaceState(null,'',location.pathname);location.reload()}
-function shareSheet(){if(cfg){const link=location.origin+location.pathname+'#join='+btoa(JSON.stringify(cfg));const box=h('textarea',{rows:4,readonly:'',value:link});
-sheet('동행 초대',[h('div',{class:'mute'},'이 링크를 가진 사람은 모든 여행 기록과 영수증을 보고 고칠 수 있어요. 동행에게만 보내 주세요.'),h('label',{class:'f'},'초대 링크',box),h('button',{type:'button',class:'pri',onclick:async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText(link);b.textContent='복사했어요'}catch(x){box.select()}}},'링크 복사')],()=>{},()=>danger('공유 연결 해제',()=>{localStorage.removeItem('tripShare');location.reload()}));return}
-const msg=h('div',{class:'mute','aria-live':'polite'});
-sheet('동행과 공유 설정',[h('div',{class:'mute'},'처음 만드는 사람은 Firebase 설정 코드를, 초대받은 사람은 초대 링크를 아래에 붙여넣고 저장을 눌러 주세요.'),field('설정 코드 또는 초대 링크','paste','',{rows:6,required:''}),msg],
-async v=>{if(!window.firebase){msg.textContent='공유 기능을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.';return false}
-const inv=parseInvite(v.paste);if(inv){use(inv);return false}const c=parseConfig(v.paste);if(!c){msg.textContent='apiKey, projectId, appId가 들어 있는 설정 코드 전체를 붙여넣어 주세요.';return false}
-const s=Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>'abcdefghijklmnopqrstuvwxyz0123456789'[x%36]).join('');
-msg.textContent='연결하고 기록을 올리는 중이에요…';try{const d=connect({c,s});await Promise.race([d.upload(local),new Promise((_,no)=>setTimeout(no,20000))])}catch(e){msg.textContent='연결하지 못했어요. Firestore를 만들었는지, 규칙을 게시했는지 확인한 뒤 페이지를 새로 열어 주세요.';return false}
-use({c,s})})}
+let user=null, auth=null, fire=null;
+const cfg={apiKey:"AIzaSyBR9pMu4poCWqWmT_WFN_ReQxPxivcC5Dw",authDomain:"travel-c49c0.firebaseapp.com",projectId:"travel-c49c0",appId:"1:479020064763:web:dbe09949f5f55a415d755e"};
+function cloud(){return {collection:c=>{const q=c==='trips'?fire.collection(c).where('access','array-contains',user.email):fire.collection(c);return q},doc:p=>({set:async d=>{const ref=fire.doc(p);if(p.split('/').length===2){const existing=S.trips.find(t=>t.id===p.split("/")[1]);if(!existing)return ref.set({...d,owner:user.uid,access:[user.email]});const {owner,access,...clean}=d;return ref.set(clean,{merge:true})}return ref.set(d)},delete:()=>fire.doc(p).delete()}),async upload(data){for(const [c,docs] of Object.entries(data).sort((a,b)=>a[0].length-b[0].length))for(const [id,d] of Object.entries(docs)){const ref=fire.doc(c+'/'+id);if(c==='trips'){const existing=(await fire.collection("trips").where("access","array-contains",user.email).get()).docs.find(x=>x.id===id);if(!existing)await ref.set({...d,owner:user.uid,access:[user.email]});else if(existing.data().owner===user.uid){const {owner,access,...clean}=d;await ref.set(clean,{merge:true})}else throw Error('소유자 아님')}else await ref.set(d)}}}}
+function shareSheet(){const msg=h('p',{class:'mute'},user?'로그인: '+user.email:'같은 구글 계정으로 PC와 아이폰에서 로그인하세요.');const actions=user?[h('button',{type:'button',onclick:async e=>{if(!confirm('이 기기의 기존 기록을 클라우드에 병합할까요? 같은 ID는 덮어씁니다.'))return;e.currentTarget.disabled=true;try{await db.upload(local);msg.textContent='이전 완료. 기존 기기 기록은 그대로 보관했어요.'}catch(x){msg.textContent='이전 실패 또는 일부 이전: '+x.message}}},'이 기기 기록 클라우드로 이전'),h('button',{type:'button',onclick:()=>auth.signOut().then(()=>{$('sheet').hidden=true})},'로그아웃')]:[h('button',{type:'button',onclick:async()=>{try{await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());$('sheet').hidden=true}catch(e){msg.textContent='로그인 실패: '+e.code}}},'Google 로그인')];sheet('계정 · 동기화',[msg,...actions],()=>true)}
+function inviteTrip(t){if(!user){alert('먼저 여행 목록에서 구글 로그인 후 기록을 이전하세요.');return}if(t.owner!==user.uid){alert('여행 소유자만 초대할 수 있어요.');return}const msg=h('p',{class:'mute'},'초대할 사람의 구글 이메일을 입력하세요. 상대방은 같은 이메일로 로그인하면 이 여행을 함께 편집할 수 있어요. 가계부와 영수증도 공유됩니다.');const list=h('div',{},...(t.access||[]).filter(x=>x!==user.email).map(email=>h('div',{class:'row'},h('span',{class:'grow'},email),h('button',{type:'button',onclick:async()=>{try{await fire.doc('trips/'+t.id).update({access:firebase.firestore.FieldValue.arrayRemove(email)});$('sheet').hidden=true}catch(e){alert(e.message)}}},'초대 취소'))));sheet('동행 초대',[msg,list,field('상대방 구글 이메일','email','',{type:'email',required:''})],async v=>{try{await fire.doc('trips/'+t.id).update({access:firebase.firestore.FieldValue.arrayUnion(v.email.trim())});alert('초대 완료! 상대방에게 여행 수첩 주소를 보내고 해당 이메일로 로그인하도록 안내하세요.');return true}catch(e){msg.textContent=e.message;return false}})}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
-(function(){readLocal();try{cfg=JSON.parse(localStorage.getItem('tripShare'))}catch(e){}
-if(cfg&&window.firebase){try{db=connect(cfg)}catch(e){cfg=null;db=null}}
-if(cfg&&!db){$('main').textContent='공유 저장소에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 열어 주세요.';return}
-start();const inv=parseInvite(location.hash);
-if(inv)sheet('초대받은 여행에 참여',h('div',{},`Firebase 프로젝트 "${inv.c.projectId}"의 공유 기록에 연결해요. 아는 사람이 보낸 링크일 때만 저장을 눌러 주세요.`),()=>{use(inv);return false})})();
-</script>
-</body></html>
+readLocal();start();try{firebase.initializeApp(cfg);auth=firebase.auth();fire=firebase.firestore();auth.onAuthStateChanged(u=>{user=u;db=u?cloud():null;start();if(u)note('클라우드 연결: '+u.email)})}catch(e){note('로그인 기능 연결 실패: '+e.message)}
+</script></body></html>

@@ -1,0 +1,16 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function signed() { return request.auth != null && request.auth.token.email_verified == true; }
+  function allowed(d) { return signed() && request.auth.token.email in d.access; }
+  match /trips/{id} {
+   allow read: if allowed(resource.data);
+   allow create: if signed() && request.resource.data.owner == request.auth.uid && request.resource.data.access == [request.auth.token.email];
+   allow update: if allowed(resource.data) && request.resource.data.owner == resource.data.owner && (request.resource.data.access == resource.data.access || (request.auth.uid == resource.data.owner && request.auth.token.email in request.resource.data.access));
+   allow delete: if signed() && resource.data.owner == request.auth.uid;
+   match /{kind}/{doc} {
+    allow read, write: if kind in ['places','expenses','packing','maps','receipts'] && allowed(get(/databases/$(database)/documents/trips/$(id)).data);
+   }
+  }
+ }
+}
