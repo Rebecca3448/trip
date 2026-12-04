@@ -156,14 +156,14 @@ found=tools.get();c.est=!!(found&&found.est&&found.lat===c.lat&&found.lng===c.ln
 const order=p&&p.day===day?p.order:Math.max(0,...dayList(day).map(x=>x.order))+1;S.day=day;return save('places',{id:p&&p.id,kind:Object.keys(KINDS).find(k=>v.kind===kind({kind:k}))||'',name:v.name,time:v.th?`${v.th}:${v.tm||'00'}`:'',memo:v.memo,day,order,...(c||{})})},
 p?close=>danger('삭제',()=>{remove('places',p.id);close()}):null)}
 async function reorder(list){for(let i=0;i<list.length;i++)if(list[i].order!==i+1)await save('places',{...list[i],order:i+1})}
-function addBase(m){return L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',{maxZoom:19,referrerPolicy:'strict-origin-when-cross-origin',attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'}).addTo(m)}
+function addBase(m){return L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,referrerPolicy:'strict-origin-when-cross-origin',attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'}).addTo(m)}
 let map,layer,mapEl,mapKey='';
 function mapView(list){const pts=list.map((p,i)=>({...p,n:i+1})).filter(has);
 if(!window.L)return h('div',{class:'card mute'},'지도를 불러오지 못했어요. 인터넷 연결을 확인하고 다시 열어 주세요.');
 if(!pts.length)return h('div',{class:'card mute'},'장소를 검색해 위치를 넣으면 지도에 핀과 동선이 표시돼요.');
 if(!map){mapEl=h('div',{id:'map'});map=L.map(mapEl);addBase(map);map.setView([pts[0].lat,pts[0].lng],13);layer=L.layerGroup().addTo(map)}
 layer.clearLayers();const ll=pts.map(p=>[p.lat,p.lng]);L.polyline(ll,{color:'#b0336a',weight:4,dashArray:'8 8'}).addTo(layer);
-pts.forEach(p=>L.marker([p.lat,p.lng],{icon:L.divIcon({className:'pin',html:String(p.n),iconSize:[30,30]}),title:p.name}).bindTooltip(h('span',{},`${KINDS[p.kind]||''} ${p.name}`),{permanent:true,direction:'top',offset:[0,-14],className:'place-label'}).on('click',()=>placeSheet(S.places.find(x=>x.id===p.id))).addTo(layer));
+pts.forEach(p=>L.marker([p.lat,p.lng],{icon:L.divIcon({className:'pin',html:String(p.n),iconSize:[30,30]}),title:p.name}).on('click',()=>placeSheet(S.places.find(x=>x.id===p.id))).addTo(layer));
 const key=S.tid+S.day+JSON.stringify(ll);setTimeout(()=>{map.invalidateSize();if(key!==mapKey){mapKey=key;map.fitBounds(ll,{padding:[36,36],maxZoom:16,animate:false})}},0);return mapEl}
 async function shrink(file){const url=URL.createObjectURL(file);try{const img=new Image();img.src=url;await img.decode();
 for(let w=1000;w>=400;w-=150){const k=Math.min(1,w/Math.max(img.width,img.height)*1.4),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
