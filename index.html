@@ -78,6 +78,7 @@ html{padding-top:env(safe-area-inset-top,0px)}body{margin:0}[hidden]{display:non
 nav{z-index:10}.hit{justify-content:flex-start;text-align:left;font-size:13px}
 .place-label{background:#fff;color:#65213f;border:1px solid #e7b4c8;border-radius:7px;font:700 12px var(--body);max-width:160px;white-space:normal;text-align:center;pointer-events:none}.place-label:before{display:none}
 .place-focus{border:0!important;background:transparent!important;padding:0!important;font-weight:700;text-align:left;color:inherit;justify-content:flex-start}.selected-pin{outline:4px solid #efb2cb;z-index:1000!important}
+.plan-list{display:flex;flex-direction:column;gap:3px}.plan-row{display:flex;align-items:center;gap:8px;min-width:0}.plan-row>.num{width:26px;height:26px}.plan-card{flex:1;padding:8px 10px;border-radius:12px}.plan-head{display:flex;align-items:center;gap:6px}.plan-head .place-focus{min-height:24px;display:block;width:100%;overflow-wrap:anywhere;line-height:1.35}.plan-head .mute{font-size:12px;margin-top:3px}.plan-more{flex:none;width:36px;min-height:36px;padding:0;border:0;background:transparent;color:var(--mute);font-size:22px}.plan-detail{border-top:1px dashed var(--line);margin-top:6px;padding-top:5px}.plan-preview{font-size:12px;color:var(--mute);white-space:pre-wrap;overflow-wrap:anywhere;margin-top:4px}.plan-list .leg{padding-left:12px;gap:8px;font-size:12px;min-height:20px}.plan-list .leg:before{content:'';height:18px;width:1px;background:var(--line);margin-right:13px}
 </style></head><body>
 <div id="app"><div id="note" role="status" hidden></div><div id="main"><p class="mute">여행 기록을 불러오는 중이에요.</p></div></div>
 <nav id="nav" hidden></nav>
@@ -214,16 +215,24 @@ for(const quality of[.8,.65,.5]){const d=c.toDataURL('image/jpeg',quality);if(d.
 function memoBox(p){let timer;const a=h('textarea',{class:'pmemo',id:'m-'+p.id,rows:1,placeholder:'메모 쓰기','aria-label':p.name+' 메모',value:p.memo||''});
 const tid=S.tid,flush=()=>{clearTimeout(timer);const c=S.places.find(x=>x.id===p.id);if(S.tid===tid&&c&&(c.memo||'')!==a.value)save('places',{...c,memo:a.value})};
 a.oninput=()=>{clearTimeout(timer);timer=setTimeout(flush,900)};a.onblur=()=>setTimeout(()=>{flush();if(pending)render()},300);return a}
+let planExpanded=null;
 function planView(t){const n=dayCount(t);S.day=Math.min(S.day,n);const list=dayList(S.day);const located=list.filter(has);
 const total=located.slice(1).reduce((a,p,i)=>a+km(located[i],p),0);
 const out=[h('div',{class:'chips'},Array.from({length:n},(_,i)=>h('button',{class:S.day===i+1?'on':'',onclick:()=>{resetMapSelection();S.day=i+1;render()}},`${i+1}일차 ${md(dateOf(t,i+1))}`))),mapView(list)];
 if(list.length>1)out.push(h('div',{class:'row between'},h('span',{class:'mute'},`직선거리 합계 ${dist(total)}`),h('div',{class:'row'},
 located.length===list.length&&list.length>2?h('button',{class:'small',onclick:()=>{const rest=list.slice(1),r=[list[0]];while(rest.length){let b=0;rest.forEach((p,i)=>{if(km(r.at(-1),p)<km(r.at(-1),rest[b]))b=i});r.push(...rest.splice(b,1))}reorder(r)}},'가까운 순 정렬'):null,
 ext(gDir(list,t),'구글맵에서 전체 동선','btn small pri'))));
-list.forEach((p,i)=>{if(i){const a=list[i-1];out.push(h('div',{class:'leg'},has(a)&&has(p)?`↓ ${dist(km(a,p))}`:'↓',ext(gDir([a,p],t),'길찾기')))}
+const timeline=h('div',{class:'plan-list'});
+list.forEach((p,i)=>{if(i){const a=list[i-1];timeline.append(h('div',{class:'leg'},has(a)&&has(p)?`↓ ${dist(km(a,p))}`:'↓',ext(gDir([a,p],t),'길찾기')))}
 const move=d=>{const r=[...list];[r[i],r[i+d]]=[r[i+d],r[i]];reorder(r)};
-out.push(h('div',{class:'card row',ondragover:e=>e.preventDefault(),ondrop:e=>{e.preventDefault();const id=e.dataTransfer.getData('text/plain');const from=list.findIndex(x=>x.id===id);if(from<0||from===i)return;const r=[...list];r.splice(i,0,r.splice(from,1)[0]);reorder(r)}},h('span',{class:'num',draggable:'true',title:'끌어서 순서 변경',ondragstart:e=>e.dataTransfer.setData('text/plain',p.id)},String(i+1)),h('div',{class:'grow'},h('button',{class:'place-focus',onclick:()=>focusPlace(p)},p.name),h('div',{class:'mute'},[kind(p),p.time,has(p)?(p.est?'위치는 AI 추정':''):'위치 없음'].filter(Boolean).join(' · ')),memoBox(p),
-h('div',{class:'row'},h('button',{class:'small',onclick:()=>focusPlace(p)},'지도 이동'),ext(gSearch(p,t),'구글맵'),h('button',{class:'small',onclick:()=>placeSheet(p)},'수정'),i?h('button',{class:'small','aria-label':'위로',onclick:()=>move(-1)},'↑'):null,i<list.length-1?h('button',{class:'small','aria-label':'아래로',onclick:()=>move(1)},'↓'):null)))) });
+const key=JSON.stringify([S.tid,S.day,p.id]);
+const preview=h('div',{class:'plan-preview',hidden:!p.memo},p.memo||'');
+const detail=h('div',{class:'plan-detail',hidden:planExpanded!==key},memoBox(p),h('div',{class:'row'},h('button',{class:'small',onclick:()=>focusPlace(p)},'지도 이동'),ext(gSearch(p,t),'구글맵'),h('button',{class:'small',onclick:()=>placeSheet(p)},'수정'),i?h('button',{class:'small','aria-label':'위로',onclick:()=>move(-1)},'↑'):null,i<list.length-1?h('button',{class:'small','aria-label':'아래로',onclick:()=>move(1)},'↓'):null));
+preview.hidden=planExpanded===key||!p.memo;
+const more=h('button',{class:'plan-more','aria-label':p.name+' 상세 메뉴','aria-expanded':String(planExpanded===key)},planExpanded===key?'⌃':'···');
+more.onclick=()=>{const opening=detail.hidden;timeline.querySelectorAll('.plan-detail').forEach(x=>x.hidden=true);timeline.querySelectorAll('.plan-more').forEach(x=>{x.textContent='···';x.setAttribute('aria-expanded','false')});timeline.querySelectorAll('.plan-preview').forEach(x=>x.hidden=!x.textContent);planExpanded=opening?key:null;detail.hidden=!opening;preview.hidden=opening||!preview.textContent;more.textContent=opening?'⌃':'···';more.setAttribute('aria-expanded',String(opening))};
+timeline.append(h('div',{class:'plan-row',ondragover:e=>e.preventDefault(),ondrop:e=>{e.preventDefault();const id=e.dataTransfer.getData('text/plain');const from=list.findIndex(x=>x.id===id);if(from<0||from===i)return;const r=[...list];r.splice(i,0,r.splice(from,1)[0]);reorder(r)}},h('span',{class:'num',draggable:'true',title:'끌어서 순서 변경',ondragstart:e=>e.dataTransfer.setData('text/plain',p.id)},String(i+1)),h('div',{class:'card plan-card'},h('div',{class:'plan-head'},h('div',{class:'grow'},h('button',{class:'place-focus',onclick:()=>focusPlace(p)},p.name),h('div',{class:'mute'},[kind(p),p.time,has(p)?(p.est?'위치는 AI 추정':''):'위치 없음'].filter(Boolean).join(' · '))),more),preview,detail))) });
+if(list.length)out.push(timeline);
 if(!list.length)out.push(h('p',{class:'mute'},'이 날의 첫 장소를 추가해 보세요.'));
 out.push(h('button',{class:'pri',onclick:()=>placeSheet()},'+ 장소 추가'),h('button',{onclick:()=>wishlist()},'📌 장소 보관함'),h('button',{onclick:()=>routeInfo(list)},'🚗🚶 이동 거리 · 시간 조회'));return out}
 const CATS=['식비','교통','숙박','관광','쇼핑','항공','기타'];
