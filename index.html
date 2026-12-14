@@ -79,7 +79,7 @@ nav{z-index:10}.hit{justify-content:flex-start;text-align:left;font-size:13px}
 .place-label{background:#fff;color:#65213f;border:1px solid #e7b4c8;border-radius:7px;font:700 12px var(--body);max-width:160px;white-space:normal;text-align:center;pointer-events:none}.place-label:before{display:none}
 .place-focus{border:0!important;background:transparent!important;padding:0!important;font-weight:700;text-align:left;color:inherit;justify-content:flex-start}.selected-pin{outline:4px solid #efb2cb;z-index:1000!important}
 .plan-list{display:flex;flex-direction:column;gap:3px}.plan-row{display:flex;align-items:center;gap:8px;min-width:0}.plan-row>.num{width:26px;height:26px}.plan-card{flex:1;padding:8px 10px;border-radius:12px}.plan-head{display:flex;align-items:center;gap:6px}.plan-head .place-focus{min-height:24px;display:block;width:100%;overflow-wrap:anywhere;line-height:1.35}.plan-head .mute{font-size:12px;margin-top:3px}.plan-more{flex:none;width:36px;min-height:36px;padding:0;border:0;background:transparent;color:var(--mute);font-size:22px}.plan-detail{border-top:1px dashed var(--line);margin-top:6px;padding-top:5px}.plan-preview{font-size:12px;color:var(--mute);white-space:pre-wrap;overflow-wrap:anywhere;margin-top:4px}.plan-list .leg{padding-left:12px;gap:8px;font-size:12px;min-height:20px}.plan-list .leg:before{content:'';height:18px;width:1px;background:var(--line);margin-right:13px}
-</style></head><body>
+.pass .item{min-height:34px;gap:6px}.pass .item input[type=checkbox]{width:19px;height:19px;margin:0}.pass .item input[type=text]{padding:3px 2px;line-height:22px}.pass .item button,.pass .item .gap{width:30px;min-height:30px}.pass .item .box{width:19px;height:19px;flex:none}.pass{padding:10px 12px}.pass h2{margin:0 0 3px}</style></head><body>
 <div id="app"><div id="note" role="status" hidden></div><div id="main"><p class="mute">여행 기록을 불러오는 중이에요.</p></div></div>
 <nav id="nav" hidden></nav>
 <div id="sheet" hidden></div>
@@ -110,8 +110,9 @@ if(db){try{const snap=await db.collection(c).get();if(snap.docs.some(d=>placeKey
 if(Object.values(local[c]||{}).some(d=>placeKey(d.name)===key))return true;return write(c,uid(),data)}
 async function saveNewPlace(p){const tid=S.tid;const {id,...d}=p;if(!await write(`trips/${tid}/places`,id||uid(),d))return false;if(!await keepPlace(tid,d))note('일정은 저장됐어요. 장소 보관함에서 일정 장소 가져오기를 이용해 주세요.');return true}
 const remove=(kind,id)=>write(`trips/${S.tid}/${kind}`,id,null);
-function openTrip(id){resetMapSelection();subs.forEach(f=>f());subs=[];S.tid=id;S.tab='plan';S.day=1;S.places=[];S.expenses=[];S.packing=[];S.maps=[];S.receipts=[];
-if(id){for(const k of['places','expenses','packing','maps','receipts'])subs.push(watch(`trips/${id}/${k}`,r=>{if(S.tid!==id)return;S[k]=r;render()}));try{localStorage.setItem('tripLast',id)}catch(e){}}render()}
+let packingReady=false;
+function openTrip(id){resetMapSelection();subs.forEach(f=>f());subs=[];S.tid=id;S.tab='plan';S.day=1;S.places=[];S.expenses=[];S.packing=[];packingReady=false;S.maps=[];S.receipts=[];
+if(id){for(const k of['places','expenses','packing','maps','receipts'])subs.push(watch(`trips/${id}/${k}`,r=>{if(S.tid!==id)return;S[k]=r;if(k==='packing'){packingReady=true;if(S.tab==='pack')seedPacking(id,r);}render()}));try{localStorage.setItem('tripLast',id)}catch(e){}}render()}
 /* helpers */
 const trip=()=>S.trips.find(t=>t.id===S.tid);
 const dayCount=t=>{const n=Math.round((Date.parse(t.end)-Date.parse(t.start))/864e5)+1;return n>0?Math.min(n,60):1};
@@ -156,7 +157,7 @@ sheet(t?'여행 정보 수정':'새 여행 만들기',[field('여행 이름','na
 h('div',{class:'two'},field('출발일','start',o.start,{type:'date',required:''}),field('도착일','end',o.end,{type:'date',required:''})),
 h('div',{class:'two'},field('현지 통화','cur',o.cur,{required:'',maxlength:5}),field('1 단위 = 몇 원?','rate',o.rate,{type:'number',step:'any',min:0,required:'',inputmode:'decimal',placeholder:'직접 입력'})),
 h('button',{type:'button',onclick:async e=>{const b=e.currentTarget;b.disabled=true;try{const cur=$('f-cur').value.trim().toUpperCase();if(cur==='KRW'){$('f-rate').value=1;return}const r=await fetch('https://api.frankfurter.dev/v1/latest?base='+enc(cur)+'&symbols=KRW');if(!r.ok)throw 0;const j=await r.json();if(!Number.isFinite(j.rates?.KRW))throw 0;$('f-rate').value=j.rates.KRW;b.textContent='기준 환율 적용 ('+j.date+')'}catch(e){b.textContent='조회 실패 · 직접 입력'}finally{b.disabled=false}}},'최근 기준 환율 가져오기'),field('함께 가는 사람 (쉼표로 구분)','members',o.members,{required:''})],
-async v=>{v.cur=v.cur.trim().toUpperCase();v.rate=+v.rate;if(v.end<v.start)v.end=v.start;const id=t?t.id:uid();const{id:_,...old}=(t&&trip())||{};if(!await write('trips',id,{...old,...v}))return false;if(!t)openTrip(id)},
+async v=>{v.cur=v.cur.trim().toUpperCase();v.rate=+v.rate;if(v.end<v.start)v.end=v.start;const id=t?t.id:uid();const{id:_,...old}=(t&&trip())||{};if(!await write('trips',id,{...old,...v}))return false;if(!t){await seedPacking(id);openTrip(id)}},
 t?close=>danger('여행 삭제',async()=>{close();openTrip(null);await deleteTrip(t.id)}):null)}
 const dayList=d=>S.places.filter(p=>p.day===d).sort((a,b)=>a.order-b.order);
 function timeField(v){const[hh,mm]=(v||'').split(':'),two=n=>String(n).padStart(2,'0');
@@ -275,27 +276,30 @@ let last='';for(const x of[...S.expenses].sort((a,b)=>(b.date===PREP)-(a.date===
 out.push(h('button',{class:'card row',style:'text-align:left;justify-content:flex-start',onclick:()=>expSheet(x)},receiptOf(x.id)?h('img',{class:'thumb',src:receiptOf(x.id),alt:'영수증 크게 보기',onclick:e=>{e.stopPropagation();viewImg(receiptOf(x.id))}}):null,h('span',{class:'grow'},x.title,h('div',{class:'mute'},h('span',{role:'img','aria-label':x.cat,title:x.cat},icon(x.cat)),` · ${x.pay?x.pay+' · ':''}${x.payer}${x.split?'':' · 개인'}`)),h('span',{class:'amt'},`${x.amount.toLocaleString('ko-KR')} ${x.cur}`,x.cur!=='KRW'?h('div',{class:'mute'},won(x.amount*x.rate)):null)))}return out}
 const BASIC=['여권','항공권·숙소 예약 확인','해외 결제 카드·현금','eSIM 또는 로밍','충전기·보조배터리','멀티 어댑터','상비약','세면도구','갈아입을 옷','여행자 보험'];
 let pk=null;
-const sorted=()=>[...S.packing].sort((a,b)=>a.at-b.at);
-function makeRow(id){const tid=S.tid;let timer,gone=false;const cur=()=>S.packing.find(x=>x.id===id);
+const DEFAULT_PACK=['여권','현금','카드'];
+const seeded=new Set();
+async function seedPacking(tid,items=[]){if(seeded.has(tid)||items.some(x=>x.id==='defaults-v17'))return;seeded.add(tid);const c=`trips/${tid}/packing`, marker={kind:'meta',text:'',done:false,at:0};const missing=DEFAULT_PACK.map((text,i)=>({id:'default-v17-'+i,text,done:false,at:i-3})).filter(x=>!items.some(y=>y.kind!=='shopping'&&y.text?.trim()===x.text));try{if(db){await db.runTransaction(async tx=>{const ref=db.doc(c+'/defaults-v17');if((await tx.get(ref)).exists)return;const refs=missing.map(x=>db.doc(c+'/'+x.id));const snaps=await Promise.all(refs.map(r=>tx.get(r)));missing.forEach(({id,...d},i)=>{if(!snaps[i].exists)tx.set(refs[i],d)});tx.set(ref,marker)})}else{for(const {id,...d} of missing)if(!await write(c,id,d))throw Error('save');if(!await write(c,'defaults-v17',marker))throw Error('save')}}catch(e){seeded.delete(tid);note('기본 준비물을 저장하지 못했어요. 다시 열어 주세요.')}}
+const sorted=kind=>S.packing.filter(x=>x.kind!=='meta'&&(kind==='shopping'?x.kind==='shopping':x.kind!=='shopping')).sort((a,b)=>a.at-b.at);
+function makeRow(id,blank){const tid=S.tid;let timer,gone=false;const cur=()=>S.packing.find(x=>x.id===id);
 const check=h('input',{type:'checkbox',id:'c-'+id,'aria-label':'챙김'}),text=h('input',{type:'text',id:'t-'+id,'aria-label':'준비물 이름',enterkeyhint:'done'});
 const del=()=>{gone=true;clearTimeout(timer);remove('packing',id)};
 const flush=()=>{clearTimeout(timer);const c=cur();if(gone||S.tid!==tid||!c)return;const v=text.value.trim();if(v&&v!==c.text)save('packing',{...c,text:v})};
 check.onchange=()=>{const c=cur();if(c)save('packing',{...c,text:text.value.trim()||c.text,done:check.checked})};
 text.oninput=()=>{clearTimeout(timer);timer=setTimeout(flush,900)};
 text.onblur=()=>{if(S.tid!==tid)return;if(!text.value.trim())del();else flush()};
-text.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();pk.blank.focus()}};
+text.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();blank.focus()}};
 const el=h('div',{class:'item'},check,text,h('button',{type:'button','aria-label':'지우기',onclick:del},'✕'));
 return{el,update(c){check.checked=!!c.done;el.classList.toggle('done',!!c.done);if(document.activeElement!==text)text.value=c.text}}}
-function packMount(){const rows=new Map(),list=h('div',{}),count=h('span',{class:'mute'}),bar=h('i',{});
-const blank=h('input',{type:'text',id:'new-item',placeholder:'준비물 쓰기','aria-label':'새 준비물',enterkeyhint:'enter'});
-let n=0;const add=()=>{const v=blank.value.trim();if(!v)return;blank.value='';save('packing',{text:v,done:false,at:Date.now()+(n++%1000)/1000})};
+function packMount(kind='packing'){const shopping=kind==='shopping';const rows=new Map(),list=h('div',{}),count=h('span',{class:'mute'}),bar=h('i',{});
+const blank=h('input',{type:'text',id:shopping?'new-shopping':'new-item',placeholder:shopping?'쇼핑할 물건 쓰기':'준비물 쓰기','aria-label':shopping?'새 쇼핑 항목':'새 준비물',enterkeyhint:'enter'});
+let n=0;const add=()=>{const v=blank.value.trim();if(!v)return;blank.value='';save('packing',{text:v,...(shopping?{kind:'shopping'}:{}),done:false,at:Date.now()+(n++%1000)/1000})};
 blank.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();add()}};blank.onblur=add;
 const basic=h('button',{class:'small',onclick:async()=>{basic.hidden=true;for(const[i,l]of BASIC.entries())await save('packing',{text:l,done:false,at:Date.now()+i})}},'기본 목록 넣기');
-const root=h('div',{class:'card pass'},h('div',{class:'row between'},h('h2',{},'준비물'),count),h('div',{class:'bar'},bar),list,h('div',{class:'item'},h('span',{class:'box'}),blank,h('span',{class:'gap'})),basic);
-return{tid:S.tid,root,blank,update(){const items=sorted(),ids=new Set(items.map(x=>x.id));
+const root=h('div',{class:'card pass'},h('div',{class:'row between'},h('h2',{},shopping?'쇼핑리스트':'준비물'),count),h('div',{class:'bar'},bar),list,h('div',{class:'item'},h('span',{class:'box'}),blank,h('span',{class:'gap'})),shopping?null:basic);
+return{tid:S.tid,root,blank,update(){const items=sorted(kind),ids=new Set(items.map(x=>x.id));
 for(const[id,r]of rows)if(!ids.has(id)){rows.delete(id);r.el.remove()}
-items.forEach((c,i)=>{let r=rows.get(c.id);if(!r){r=makeRow(c.id);rows.set(c.id,r);list.insertBefore(r.el,list.children[i]||null)}r.update(c)});
-const done=items.filter(x=>x.done).length;count.textContent=`${done} / ${items.length} 챙김`;bar.style.width=(items.length?done/items.length*100:0)+'%';basic.hidden=items.length>0}}}
+items.forEach((c,i)=>{let r=rows.get(c.id);if(!r){r=makeRow(c.id,blank);rows.set(c.id,r);list.insertBefore(r.el,list.children[i]||null)}r.update(c)});
+const done=items.filter(x=>x.done).length;count.textContent=`${done} / ${items.length} ${shopping?'구매':'챙김'}`;bar.style.width=(items.length?done/items.length*100:0)+'%';basic.hidden=items.length>0}}}
 function memoMount(){const tid=S.tid;let timer,dirty=false;
 const a=h('textarea',{class:'pmemo',id:'tripmemo',rows:4,placeholder:'예약번호, 숙소 주소 등을 바로 적어 보세요','aria-label':'여행 메모'});
 const flush=()=>{clearTimeout(timer);const t=S.trips.find(x=>x.id===tid);if(!dirty||!t)return;dirty=false;const{id,...d}=t;write('trips',tid,{...d,memo:a.value})};
@@ -314,14 +318,14 @@ const controls=manage?h('div',{class:'row',style:'flex-wrap:wrap'},h('button',{c
 root.append(h('div',{class:'card',style:'min-width:0;margin:10px 0'},h('div',{class:'row between'},h('strong',{},a.name),h('span',{class:'mute'},ps.length+'장')),controls,strip));strip.scrollLeft=offsets[a.id]||0});
 root.append(h('button',{style:'width:100%;border-style:dashed',onclick:()=>{const n=prompt('새 사진 항목 이름');if(n?.trim())put('album-'+uid(),{photoType:'album',name:n.trim(),order:Math.max(0,...albums().map(a=>a.order))+1})}},'＋ 사진 항목 추가'))}
 draw(true);return{el:root,update:draw}}
-function packView(){pk=packMount();pk.memo=memoMount();pk.photos=photoMount();pk.update();pk.memo.update();return[pk.root,pk.memo.el,pk.photos.el]}
+function packView(){pk=packMount();pk.shopping=packMount('shopping');if(packingReady)seedPacking(S.tid,S.packing);pk.memo=memoMount();pk.photos=photoMount();pk.update();pk.shopping.update();pk.memo.update();return[pk.root,pk.shopping.root,pk.memo.el,pk.photos.el]}
 async function example(){const id=uid(),day=new Date().toLocaleDateString('sv');if(!await write('trips',id,{name:'오사카 여행 (예시)',city:'Osaka',start:day,end:day,cur:'JPY',rate:9.3,members:'나, 동행'}))return;openTrip(id);
 const L=[['오사카성',34.6873,135.5262,'10:00','관광지'],['구로몬 시장',34.6655,135.5063,'12:30','식당'],['도톤보리',34.6687,135.5013,'15:00','간식'],['우메다 스카이빌딩',34.7053,135.4905,'18:00','관광지']];
 for(const[i,[name,lat,lng,time,kind]]of L.entries())await save('places',{kind,name,lat,lng,time,memo:'',day:1,order:i+1});
 await save('expenses',{title:'점심 (예시)',amount:3200,cur:'JPY',rate:9.3,cat:'식비',pay:'카드',date:day,payer:'나',split:true});await save('packing',{text:'여권',who:'공통',done:false,at:1})}
 let pending=false;
 function render(){if(!S.ready)return;const t=trip(),m=$('main');if(!t||S.tab!=='plan'){googleRenderToken++;googleKey='';mapKey='';}
-if(t&&S.tab==='pack'&&pk&&pk.tid===S.tid&&m.contains(pk.root)){pk.update();pk.memo.update();pk.photos.update();return}
+if(t&&S.tab==='pack'&&pk&&pk.tid===S.tid&&m.contains(pk.root)){pk.update();pk.shopping.update();pk.memo.update();pk.photos.update();return}
 const a=document.activeElement;if(t&&a&&a.classList.contains('pmemo')&&m.contains(a)){pending=true;return}pending=false;m.style.cssText='display:flex;flex-direction:column;gap:12px';
 if(!t){$('nav').hidden=true;m.replaceChildren(h('h1',{},'여행 수첩'),h('p',{class:'mute'},'일정과 동선, 가계부, 준비물을 여행별로 모아요.'),
 ...S.trips.slice().sort((a,b)=>b.start.localeCompare(a.start)).map(x=>h('div',{class:'card pass'},h('button',{style:'flex-direction:column;align-items:flex-start;width:100%;border:0;padding:0;text-align:left',onclick:()=>openTrip(x.id)},h('h2',{},x.name),h('span',{class:'mute'},`${md(x.start)} – ${md(x.end)} · ${x.members}`)),h('div',{style:'display:flex;justify-content:flex-end;margin-top:6px'},danger('여행 삭제',()=>deleteTrip(x.id))))),
