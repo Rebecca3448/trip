@@ -1,4 +1,4 @@
-const CACHE='travel-shell-v32';
+const CACHE='travel-shell-v33';
 const assets=['./','./index.html','./icon.png','https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css','https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js','https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css','https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js','https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js','https://www.gstatic.com/firebasejs/12.0.0/firebase-app-compat.js','https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore-compat.js','https://www.gstatic.com/firebasejs/12.0.0/firebase-auth-compat.js'];
 self.addEventListener('install',e=>e.waitUntil((async()=>{const c=await caches.open(CACHE);await c.addAll(assets.slice(0,3));await Promise.allSettled(assets.slice(3).map(u=>c.add(new Request(u,{mode:'no-cors'}))));await self.skipWaiting()})()));
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
