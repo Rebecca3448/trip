@@ -109,6 +109,16 @@ nav{z-index:10}.hit{justify-content:flex-start;text-align:left;font-size:13px}
 .expense-memo{font-size:12px;line-height:1.4;color:#987687;overflow-wrap:anywhere;white-space:pre-wrap;margin-top:2px}
 
 .expense-main.card{padding:8px 12px!important;margin:4px 0!important;min-height:0!important;text-align:left;gap:8px;align-items:center}.expense-content{min-width:0;flex:1}.expense-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px;line-height:1.35}.expense-title{font-size:13px;overflow-wrap:anywhere;min-width:0}.expense-top .amt{font-size:13px;white-space:nowrap;flex-shrink:0}.expense-bottom{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 5px;font-size:12px;line-height:1.35;margin-top:3px;color:#987687}.expense-bottom .expense-memo{font-size:12px;color:#a45c79;margin:0;line-height:1.35;min-width:0;overflow-wrap:anywhere}.expense-converted{margin-left:auto;white-space:nowrap}.expense-main .thumb{width:40px;height:40px;object-fit:cover;flex-shrink:0}
+
+/* V34 compact expense list, scoped to money tab */
+#main.money-compact{gap:5px!important}
+#main.money-compact>.expense-sort-row{margin:0!important;min-height:0}
+#main.money-compact .expense-main.card{margin:0!important;padding:7px 11px!important;border-radius:11px!important;min-height:0!important}
+#main.money-compact .expense-bottom{margin-top:2px}
+#main.money-compact .expense-date-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#f9e5ee;color:#88445f;border-radius:8px;padding:8px 10px;margin:10px 0 1px!important}
+#main.money-compact .expense-date-heading h3{font-size:14px;font-weight:700;color:#88445f;margin:0;line-height:1.35}
+#main.money-compact .expense-day-total{font-size:12px;font-weight:600;white-space:nowrap;color:#88445f}
+#main.money-compact>.card,#main.money-compact>.pri{margin-bottom:7px}
 </style></head><body>
 <div id="app"><div id="connection" role="status"></div><div id="note" role="status" hidden></div><div id="main"><p class="mute">여행 기록을 불러오는 중이에요.</p></div></div>
 <nav id="nav" hidden></nav>
@@ -324,7 +334,7 @@ function moneyView(t){const sum=S.expenses.reduce((a,x)=>a+x.amount*x.rate,0);co
 const out=[h('div',{class:'card pass'},h('div',{class:'mute'},'총 지출'),h('div',{class:'total'},won(sum)),h('div',{class:'mute'},`1 ${t.cur} = ${t.rate}원 (직접 입력한 환율)`),h('div',{class:'row between'},['현금','카드'].map(p=>h('span',{},`${p} ${won(S.expenses.filter(x=>x.pay===p).reduce((a,x)=>a+x.amount*x.rate,0))}`))),by.map(([c,v])=>h('div',{},h('div',{class:'row between mute'},h('span',{},`${icon(c)} ${c}`),h('span',{},won(v))),h('div',{class:'bar'},h('i',{style:`width:${v/sum*100}%`})))))];
 if(names(t).length>1)out.push(h('div',{class:'card'},h('h3',{},'정산'),s.length?s.map(l=>h('div',{},l)):h('div',{class:'mute'},'주고받을 금액이 없어요.')));
 out.push(h('button',{class:'pri',onclick:()=>expSheet()},'+ 지출 기록'));
-let last='';for(const x of[...S.expenses].sort((a,b)=>(b.date===PREP)-(a.date===PREP)||a.date.localeCompare(b.date)||expenseCompare(a,b))){if(x.date!==last){last=x.date;out.push(h('div',{class:'sort-heading'},h('h3',{},when(x.date)),null))}
+let last='';for(const x of[...S.expenses].sort((a,b)=>(b.date===PREP)-(a.date===PREP)||a.date.localeCompare(b.date)||expenseCompare(a,b))){if(x.date!==last){last=x.date;out.push(h('div',{class:'sort-heading expense-date-heading'},h('h3',{},'▦ ',when(x.date)),h('span',{class:'expense-day-total'},won(expenseDay(x.date).reduce((a,y)=>a+y.amount*y.rate,0)))))}
 const row=h('div',{class:'expense-sort-row'});row.append(h('button',{class:'card row expense-main',onclick:()=>expSheet(x)},receiptOf(x.id)?h('img',{class:'thumb',src:receiptOf(x.id),alt:'영수증 크게 보기',onclick:e=>{e.stopPropagation();viewImg(receiptOf(x.id))}}):null,h('div',{class:'grow expense-content'},h('div',{class:'expense-top'},h('span',{class:'expense-title'},x.title),h('span',{class:'amt'},`${x.amount.toLocaleString('ko-KR')} ${x.cur}`)),h('div',{class:'expense-bottom'},h('span',{class:'expense-meta'},h('span',{role:'img','aria-label':x.cat,title:x.cat},icon(x.cat)),` · ${x.pay?x.pay+' · ':''}${x.payer}${x.split?'':' · 개인'}`),x.memo?h('span',{class:'expense-memo'},'│ ',x.memo):null,x.cur!=='KRW'?h('span',{class:'expense-converted'},won(x.amount*x.rate)):null))));row.append(dragHandle(row,`expense-${S.tid}-${x.date}`,x.id,(a,b)=>moveById(`trips/${S.tid}/expenses`,expenseDay(x.date),a,b,'sortOrder')));out.push(row)}return out}
 const BASIC=['여권','항공권·숙소 예약 확인','해외 결제 카드·현금','eSIM 또는 로밍','충전기·보조배터리','멀티 어댑터','상비약','세면도구','갈아입을 옷','여행자 보험'];
 let pk=null;
@@ -395,7 +405,7 @@ await save('expenses',{title:'점심 (예시)',amount:3200,cur:'JPY',rate:9.3,ca
 let pending=false;
 function render(){if(!S.ready)return;const t=trip(),m=$('main');if(!t||S.tab!=='plan'){googleRenderToken++;googleKey='';mapKey='';}
 if(t&&S.tab==='pack'&&pk&&pk.tid===S.tid&&m.contains(pk.root)){pk.update();pk.shopping.update();pk.memo.update();pk.photos.update();return}
-const a=document.activeElement;if(t&&a&&a.classList.contains('pmemo')&&m.contains(a)){pending=true;return}pending=false;m.style.cssText='display:flex;flex-direction:column;gap:12px';
+const a=document.activeElement;if(t&&a&&a.classList.contains('pmemo')&&m.contains(a)){pending=true;return}pending=false;m.style.cssText='display:flex;flex-direction:column;gap:12px';m.classList.toggle('money-compact',!!t&&S.tab==='money');
 if(!t){$('nav').hidden=true;m.replaceChildren(h('div',{class:'row between'},h('h1',{},'여행 수첩'),h('span',{style:'color:#a45c79;font-size:24px'},'✈')),h('div',{class:'row between'},h('span',{style:'font-size:13px;color:#987687'},'나의 여행 · '+S.trips.length),h('button',{class:'small',onclick:homeManage,'aria-label':'여행 관리'},'···')),...homeGroups(),h('button',{class:'pri',onclick:()=>tripSheet()},'+ 새 여행 만들기'),S.trips.length?'':h('button',{onclick:example},'예시 여행으로 둘러보기'),h('div',{class:'row',style:'justify-content:center;gap:12px'},h('button',{class:'small',onclick:shareSheet},user?'계정 · 동기화':'구글 로그인 · 동기화'),h('button',{class:'small',onclick:backupSheet},'백업 · 복원')));return}
 m.replaceChildren(h('div',{class:'row between'},h('button',{class:'small',onclick:()=>openTrip(null)},'← 여행 목록'),h('div',{class:'row'},h('button',{class:'small',onclick:()=>inviteTrip(t)},'동행 초대'),h('button',{class:'small',onclick:()=>tripSheet(t)},'여행 정보'))),
 h('div',{class:'row between'},h('div',{},h('h1',{},t.name),h('div',{class:'mute'},`${yearRange(t)} · ${t.members}`)),h('div',{class:'row'},sortToggle())),...({plan:planView,money:moneyView,pack:packView})[S.tab](t));
